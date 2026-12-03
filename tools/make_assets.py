@@ -1,11 +1,13 @@
-"""Generates the app icon and alarm tone used by the Android build.
+"""Generates the app icon and the three alarm tones used by the Android build.
 
 Run from the repository root:
     python3 tools/make_assets.py
 
 Writes:
-    resources/icon.png        1024x1024 app icon
-    resources/alarm_tone.wav  mono 16-bit alarm sound
+    resources/icon.png          1024x1024 app icon
+    resources/alarm_tone_1.wav  Classic beeps
+    resources/alarm_tone_2.wav  Rising tone
+    resources/alarm_tone_3.wav  Quick pulse
 """
 import math
 import os
@@ -15,6 +17,7 @@ import wave
 from PIL import Image, ImageDraw, ImageFilter
 
 OUT_DIR = "resources"
+RATE = 44100
 os.makedirs(OUT_DIR, exist_ok=True)
 
 
@@ -69,38 +72,80 @@ def make_icon(path):
     img.convert("RGB").save(path)
 
 
-def make_tone(path, rate=44100):
-    def tone(freq, dur, vol=0.6):
-        n = int(rate * dur)
-        fade = int(rate * 0.01)
-        out = []
-        for i in range(n):
-            v = 0.75 * math.sin(2 * math.pi * freq * i / rate) + 0.25 * math.sin(4 * math.pi * freq * i / rate)
-            env = 1.0
-            if i < fade:
-                env = i / fade
-            if i > n - fade:
-                env = (n - i) / fade
-            out.append(v * env * vol)
-        return out
+def tone_samples(freq, dur, vol=0.6):
+    """A steady tone with a bright harmonic so it carries on phone speakers."""
+    n = int(RATE * dur)
+    fade = int(RATE * 0.01)
+    out = []
+    for i in range(n):
+        v = 0.75 * math.sin(2 * math.pi * freq * i / RATE) + 0.25 * math.sin(4 * math.pi * freq * i / RATE)
+        env = 1.0
+        if i < fade:
+            env = i / fade
+        if i > n - fade:
+            env = (n - i) / fade
+        out.append(v * env * vol)
+    return out
 
-    def rest(dur):
-        return [0.0] * int(rate * dur)
 
-    samples = []
+def sweep_samples(f_start, f_end, dur, vol=0.6):
+    """A tone that glides from f_start to f_end."""
+    n = int(RATE * dur)
+    fade = int(RATE * 0.02)
+    out = []
+    phase = 0.0
+    for i in range(n):
+        f = f_start + (f_end - f_start) * i / n
+        phase += 2 * math.pi * f / RATE
+        env = 1.0
+        if i < fade:
+            env = i / fade
+        if i > n - fade:
+            env = (n - i) / fade
+        out.append(math.sin(phase) * env * vol)
+    return out
+
+
+def rest(dur):
+    return [0.0] * int(RATE * dur)
+
+
+def tone_one():
+    s = []
     for _ in range(2):
         for _ in range(3):
-            samples += tone(880, 0.16) + rest(0.10)
-        samples += tone(1175, 0.40) + rest(0.45)
+            s += tone_samples(880, 0.16) + rest(0.10)
+        s += tone_samples(1175, 0.40) + rest(0.45)
+    return s
 
+
+def tone_two():
+    s = []
+    for _ in range(3):
+        s += sweep_samples(600, 1400, 0.55) + rest(0.20)
+    return s
+
+
+def tone_three():
+    s = []
+    for _ in range(2):
+        for _ in range(8):
+            s += tone_samples(1000, 0.08, vol=0.7) + rest(0.08)
+        s += rest(0.45)
+    return s
+
+
+def write_wav(path, samples):
     with wave.open(path, "w") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
-        w.setframerate(rate)
+        w.setframerate(RATE)
         w.writeframes(b"".join(struct.pack("<h", int(max(-1.0, min(1.0, s)) * 32767)) for s in samples))
 
 
 if __name__ == "__main__":
     make_icon(os.path.join(OUT_DIR, "icon.png"))
-    make_tone(os.path.join(OUT_DIR, "alarm_tone.wav"))
-    print("Generated resources/icon.png and resources/alarm_tone.wav")
+    write_wav(os.path.join(OUT_DIR, "alarm_tone_1.wav"), tone_one())
+    write_wav(os.path.join(OUT_DIR, "alarm_tone_2.wav"), tone_two())
+    write_wav(os.path.join(OUT_DIR, "alarm_tone_3.wav"), tone_three())
+    print("Generated resources/icon.png and resources/alarm_tone_1..3.wav")
