@@ -29,6 +29,12 @@ jobs:
         run: npx cap add android
       - name: Sync Capacitor
         run: npx cap sync android
+      - name: Generate app icons
+        run: npx @capacitor/assets generate --android --iconBackgroundColor "#6d68e8" --iconBackgroundColorDark "#6d68e8" --assetPath resources
+      - name: Add alarm tone
+        run: |
+          mkdir -p android/app/src/main/res/raw
+          cp resources/alarm_tone.wav android/app/src/main/res/raw/alarm_tone.wav
       - name: Configure exact alarm permission
         run: |
           MANIFEST=android/app/src/main/AndroidManifest.xml
