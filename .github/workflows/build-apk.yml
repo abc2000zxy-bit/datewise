@@ -25,6 +25,12 @@ jobs:
         run: npm install
       - name: Build web app
         run: npm run build
+      - name: Generate icon and alarm tone
+        run: |
+          pip install pillow
+          python3 tools/make_assets.py
+          ls -la resources
+          cp resources/alarm_tone.wav /tmp/alarm_tone.wav
       - name: Add Android platform
         run: npx cap add android
       - name: Sync Capacitor
@@ -34,7 +40,8 @@ jobs:
       - name: Add alarm tone
         run: |
           mkdir -p android/app/src/main/res/raw
-          cp resources/alarm_tone.wav android/app/src/main/res/raw/alarm_tone.wav
+          cp /tmp/alarm_tone.wav android/app/src/main/res/raw/alarm_tone.wav
+          ls -la android/app/src/main/res/raw
       - name: Configure exact alarm permission
         run: |
           MANIFEST=android/app/src/main/AndroidManifest.xml
