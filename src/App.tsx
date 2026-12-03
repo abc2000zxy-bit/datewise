@@ -23,6 +23,7 @@ function nextDate(item: Reminder) { const [y,m,d] = item.date.split('-').map(Num
 function daysUntil(date: Date) { const a = new Date(); a.setHours(0,0,0,0); const b = new Date(date); b.setHours(0,0,0,0); return Math.round((b.getTime()-a.getTime())/86400000); }
 function formatDate(date: Date) { return date.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}); }
 function stableId(id: string) { let n=0; for (let i=0;i<id.length;i++) n=(n*31+id.charCodeAt(i))|0; return Math.abs(n % 2000000000)+1; }
+function errorText(e: unknown) { const msg = (e as any)?.message || JSON.stringify(e); return String(msg).slice(0, 90); }
 const blankForm = (): Reminder => ({id:'',title:'',date:todayISO(),time:'09:00',category:'Personal',note:'',yearly:false,alarm:true,tone:'1'});
 
 // Next time this reminder should ring, or null if it has passed.
@@ -64,24 +65,33 @@ export default function App() {
   const upcoming = sorted.filter(x=>daysUntil(x.next)>=0);
   const todayCount = items.filter(x=>daysUntil(nextDate(x))===0).length;
 
+  function showToast(text: string, ms = 2500) {
+    setToast(text);
+    setTimeout(()=>setToast(''), ms);
+  }
+
   async function refreshAlarms() {
     if (!Capacitor.isNativePlatform()) return;
     try {
       await DateAlarm.scheduleAll({ alarms: buildAlarms(items) });
-    } catch (e) { console.warn('Alarm setup failed', e); }
+    } catch (e) {
+      console.warn('Alarm setup failed', e);
+      showToast(`Alarm setup failed: ${errorText(e)}`, 8000);
+    }
   }
   function openNew() { setEditing(null); setForm(blankForm()); setShowForm(true); }
   function openEdit(item:Reminder) { setEditing(item); setForm({...item, tone: item.tone || '1'}); setShowForm(true); }
-  async function save(e:FormEvent) { e.preventDefault(); if (!form.title.trim()) return; const saved={...form,title:form.title.trim(),id:editing?.id||crypto.randomUUID()}; setItems(old=>editing?old.map(x=>x.id===saved.id?saved:x):[...old,saved]); setShowForm(false); setToast(editing?'Reminder updated':'Date added'); setTimeout(()=>setToast(''),2500); }
-  async function remove(item:Reminder) { setItems(old=>old.filter(x=>x.id!==item.id)); setToast('Reminder deleted'); setTimeout(()=>setToast(''),2500); }
+  async function save(e:FormEvent) { e.preventDefault(); if (!form.title.trim()) return; const saved={...form,title:form.title.trim(),id:editing?.id||crypto.randomUUID()}; setItems(old=>editing?old.map(x=>x.id===saved.id?saved:x):[...old,saved]); setShowForm(false); showToast(editing?'Reminder updated':'Date added'); }
+  async function remove(item:Reminder) { setItems(old=>old.filter(x=>x.id!==item.id)); showToast('Reminder deleted'); }
   async function testAlarm() {
-    if (!Capacitor.isNativePlatform()) { setToast('Install the Android app to test alarms'); setTimeout(()=>setToast(''),2500); return; }
+    if (!Capacitor.isNativePlatform()) { showToast('Install the Android app to test alarms'); return; }
     try {
       const test: AlarmItem = { id: 987654, title: 'Test alarm', note: 'This is only a test.', time: 'now', at: Date.now() + 10000, tone: '1' };
       await DateAlarm.scheduleAll({ alarms: [...buildAlarms(items), test] });
-      setToast('Test alarm set for 10 seconds from now');
-    } catch { setToast('Could not set test alarm'); }
-    setTimeout(()=>setToast(''),3000);
+      showToast('Test alarm set for 10 seconds from now', 3000);
+    } catch (e) {
+      showToast(`Test alarm failed: ${errorText(e)}`, 8000);
+    }
   }
 
   return <div className="app-shell">
