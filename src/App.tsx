@@ -6,6 +6,8 @@ import { Bell, CalendarDays, Check, ChevronRight, Clock3, Plus, Search, Settings
 type Category = 'Personal' | 'Academic' | 'Family' | 'Work' | 'Other';
 type Reminder = { id: string; title: string; date: string; time: string; category: Category; note: string; yearly: boolean; alarm: boolean };
 const KEY = 'datewise-reminders-v1';
+const ALARM_CHANNEL = 'alarm-v1';
+const ALARM_SOUND = 'alarm_tone';
 const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
 const dateAtYear = (date: string, year: number) => { const [,m,d] = date.split('-').map(Number); const max = new Date(year,m,0).getDate(); return new Date(year,m-1,Math.min(d,max)); };
 function nextDate(item: Reminder) { const [y,m,d] = item.date.split('-').map(Number); const now = new Date(); if (!item.yearly) return new Date(y,m-1,d); let next = dateAtYear(item.date, now.getFullYear()); if (next < new Date(now.getFullYear(),now.getMonth(),now.getDate())) next = dateAtYear(item.date, now.getFullYear()+1); return next; }
@@ -28,6 +30,19 @@ export default function App() {
   const upcoming = sorted.filter(x=>daysUntil(x.next)>=0);
   const todayCount = items.filter(x=>daysUntil(nextDate(x))===0).length;
 
+  async function ensureAlarmChannel() {
+    if (Capacitor.getPlatform() !== 'android') return;
+    await LocalNotifications.createChannel({
+      id: ALARM_CHANNEL,
+      name: 'Date alarms',
+      description: 'Alarm notifications for important dates',
+      importance: 5,
+      visibility: 1,
+      sound: ALARM_SOUND,
+      vibration: true,
+    });
+  }
+
   async function refreshNotifications() {
     if (!Capacitor.isNativePlatform()) return;
     try {
@@ -35,6 +50,7 @@ export default function App() {
       if (p.display !== 'granted') { const asked = await LocalNotifications.requestPermissions(); if (asked.display !== 'granted') { setAlarmPermission('Notifications are disabled. Enable them in Android settings to receive reminders.'); return; } }
       const exact = await LocalNotifications.checkExactNotificationSetting();
       if (exact.exact_alarm !== 'granted') setAlarmPermission('For the most accurate alarm time, allow “Alarms & reminders” in Android settings.');
+      await ensureAlarmChannel();
       const pending = (await LocalNotifications.getPending()).notifications;
       if (pending.length) await LocalNotifications.cancel({notifications: pending});
       const notifications:any[]=[];
@@ -43,10 +59,10 @@ export default function App() {
         const [hour,minute]=item.time.split(':').map(Number);
         const id=stableId(item.id);
         if (item.yearly) {
-          notifications.push({id,title:item.title,body:item.note||`${item.title} is today.`,schedule:{on:{month:Number(item.date.slice(5,7)),day:Number(item.date.slice(8,10)),hour,minute},allowWhileIdle:true},extra:{reminderId:item.id}});
+          notifications.push({id,channelId:ALARM_CHANNEL,title:item.title,body:item.note||`${item.title} is today.`,sound:ALARM_SOUND,schedule:{on:{month:Number(item.date.slice(5,7)),day:Number(item.date.slice(8,10)),hour,minute},allowWhileIdle:true},extra:{reminderId:item.id}});
         } else {
           const at=new Date(`${item.date}T${item.time}:00`);
-          if (at.getTime()>Date.now()) notifications.push({id,title:item.title,body:item.note||'Your important date is here.',schedule:{at,allowWhileIdle:true},extra:{reminderId:item.id}});
+          if (at.getTime()>Date.now()) notifications.push({id,channelId:ALARM_CHANNEL,title:item.title,body:item.note||'Your important date is here.',sound:ALARM_SOUND,schedule:{at,allowWhileIdle:true},extra:{reminderId:item.id}});
         }
       }
       if (notifications.length) await LocalNotifications.schedule({notifications});
@@ -56,7 +72,7 @@ export default function App() {
   function openEdit(item:Reminder) { setEditing(item); setForm({...item}); setShowForm(true); }
   async function save(e:FormEvent) { e.preventDefault(); if (!form.title.trim()) return; const saved={...form,title:form.title.trim(),id:editing?.id||crypto.randomUUID()}; setItems(old=>editing?old.map(x=>x.id===saved.id?saved:x):[...old,saved]); setShowForm(false); setToast(editing?'Reminder updated':'Date added'); setTimeout(()=>setToast(''),2500); }
   async function remove(item:Reminder) { setItems(old=>old.filter(x=>x.id!==item.id)); setToast('Reminder deleted'); setTimeout(()=>setToast(''),2500); }
-  async function testAlarm() { if (!Capacitor.isNativePlatform()) { setToast('Install the Android app to test alarms'); setTimeout(()=>setToast(''),2500); return; } try { await LocalNotifications.requestPermissions(); await LocalNotifications.schedule({notifications:[{id:987654,title:'DateWise test alarm',body:'Your reminders are ready to go.',schedule:{at:new Date(Date.now()+7000),allowWhileIdle:true}}]}); setToast('Test alarm set for 7 seconds from now'); } catch { setToast('Please enable notification permissions'); } setTimeout(()=>setToast(''),3000); }
+  async function testAlarm() { if (!Capacitor.isNativePlatform()) { setToast('Install the Android app to test alarms'); setTimeout(()=>setToast(''),2500); return; } try { await LocalNotifications.requestPermissions(); await ensureAlarmChannel(); await LocalNotifications.schedule({notifications:[{id:987654,channelId:ALARM_CHANNEL,title:'DateWise test alarm',body:'Your reminders are ready to go.',sound:ALARM_SOUND,schedule:{at:new Date(Date.now()+7000),allowWhileIdle:true}}]}); setToast('Test alarm set for 7 seconds from now'); } catch { setToast('Please enable notification permissions'); } setTimeout(()=>setToast(''),3000); }
 
   return <div className="app-shell">
     <header className="topbar"><div className="brand"><div className="brand-icon"><CalendarDays size={21}/></div><div><div className="brand-name">DateWise</div><div className="brand-sub">Make every date count</div></div></div><button className="icon-btn" onClick={testAlarm} aria-label="Test alarm"><Bell size={19}/></button></header>
