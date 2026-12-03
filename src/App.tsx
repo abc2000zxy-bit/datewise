@@ -34,7 +34,7 @@ export default function App() {
       const p = await LocalNotifications.checkPermissions();
       if (p.display !== 'granted') { const asked = await LocalNotifications.requestPermissions(); if (asked.display !== 'granted') { setAlarmPermission('Notifications are disabled. Enable them in Android settings to receive reminders.'); return; } }
       const exact = await LocalNotifications.checkExactNotificationSetting();
-      if (exact.exactAlarm !== 'granted') setAlarmPermission('For the most accurate alarm time, allow “Alarms & reminders” in Android settings.');
+      if (exact.exact_alarm !== 'granted') setAlarmPermission('For the most accurate alarm time, allow “Alarms & reminders” in Android settings.');
       const pending = (await LocalNotifications.getPending()).notifications;
       if (pending.length) await LocalNotifications.cancel({notifications: pending});
       const notifications:any[]=[];
