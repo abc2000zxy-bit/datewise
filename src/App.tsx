@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { Bell, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Heart, ListChecks, Pencil, Pin, Plus, Search, Settings2, ShoppingCart, Sparkles, Trash2, User, X, Briefcase, Repeat } from 'lucide-react';
+import { Bell, CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Heart, ListChecks, Pencil, Pin, Plus, Search, Settings2, ShoppingCart, Sparkles, Trash2, User, X, Briefcase } from 'lucide-react';
 
 type Repeat_ = 'Once' | 'Daily' | 'Weekly' | 'Monthly' | 'Yearly';
 type Category = 'Personal' | 'Work' | 'Health' | 'Shopping' | 'Other';
@@ -144,8 +144,17 @@ export default function App() {
   const [viewYear, setViewYear] = useState(new Date().getFullYear());
   const [viewMonth, setViewMonth] = useState(new Date().getMonth());
   const [selected, setSelected] = useState<string | null>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
 
   const folder = items.find(x => x.id === folderId) || null;
+
+  // Centre the selected month tab, so the current month is visible when the app opens.
+  useEffect(() => {
+    const el = tabsRef.current;
+    if (!el) return;
+    const active = el.querySelector('.month-tab.on') as HTMLElement | null;
+    if (active) el.scrollLeft = active.offsetLeft - el.clientWidth / 2 + active.clientWidth / 2;
+  }, [viewMonth]);
 
   function showToast(text: string, ms = 2500) {
     setToast(text);
@@ -269,6 +278,17 @@ export default function App() {
     }
   }
 
+  const emptyTitle = selected
+    ? 'Nothing on this day'
+    : filter !== 'All'
+      ? `Nothing in ${filter} yet`
+      : 'No dates yet';
+  const emptyText = selected
+    ? 'No reminders fall on this day.'
+    : filter !== 'All'
+      ? `Reminders in ${filter} will appear here.`
+      : 'Add a birthday, exam, anniversary or any date you want to remember.';
+
   return <div className="app-shell">
     <header className="topbar"><div className="brand"><div className="brand-icon"><CalendarDays size={21}/></div><div><div className="brand-name">DateWise</div><div className="brand-sub">Make every date count</div></div></div><button className="icon-btn" onClick={testReminder} aria-label="Test reminder"><Clock3 size={19}/></button></header>
     <main>
@@ -276,7 +296,7 @@ export default function App() {
 
       <section className="cal-card">
         <div className="cal-nav"><button type="button" onClick={()=>shiftYear(-1)} aria-label="Previous year"><ChevronLeft size={16}/></button><strong>{MONTH_NAMES[viewMonth]} {viewYear}</strong><button type="button" onClick={()=>shiftYear(1)} aria-label="Next year"><ChevronRight size={16}/></button></div>
-        <div className="month-tabs">{MONTHS.map((m, idx) => <button key={m} type="button" className={`month-tab ${idx === viewMonth ? 'on' : ''}`} onClick={()=>pickMonth(idx)}>{m}</button>)}</div>
+        <div className="month-tabs" ref={tabsRef}>{MONTHS.map((m, idx) => <button key={m} type="button" className={`month-tab ${idx === viewMonth ? 'on' : ''}`} onClick={()=>pickMonth(idx)}>{m}</button>)}</div>
         <div className="cal-grid">
           {WEEK.map((w, idx) => <div key={idx} className="cal-dow">{w}</div>)}
           {cells.map((day, idx) => {
@@ -293,7 +313,7 @@ export default function App() {
       <div className="filters">{FILTERS.map(f => <button key={f} className={filter === f ? 'filter active' : 'filter'} onClick={()=>setFilter(f)}>{f}</button>)}</div>
 
       <section className="date-list">
-        {rows.length === 0 ? <div className="empty"><div className="empty-icon"><CalendarDays size={27}/></div><h3>{selected ? 'Nothing on this day' : 'No dates yet'}</h3><p>Add a birthday, exam, anniversary or any date you want to remember.</p><button className="add-btn" onClick={openNew}><Plus size={17}/> Add your first date</button></div> : rows.map(({ item, shown }) => {
+        {rows.length === 0 ? <div className="empty"><div className="empty-icon"><CalendarDays size={27}/></div><h3>{emptyTitle}</h3><p>{emptyText}</p><button className="add-btn" onClick={openNew}><Plus size={17}/> {items.length === 0 ? 'Add your first date' : 'Add date'}</button></div> : rows.map(({ item, shown }) => {
           const days = daysUntil(shown);
           const featured = days >= 0 && days <= 7;
           const doneCount = item.todos.filter(t => t.done).length;
