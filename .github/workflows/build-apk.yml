@@ -25,27 +25,39 @@ jobs:
         run: npm install
       - name: Build web app
         run: npm run build
-      - name: Generate icon and alarm tone
+      - name: Generate icon and alarm tones
         run: |
           pip install pillow
           python3 tools/make_assets.py
-          ls -la resources
-          cp resources/alarm_tone.wav /tmp/alarm_tone.wav
+          mkdir -p /tmp/tones
+          cp resources/alarm_tone_*.wav /tmp/tones/
+          ls -la /tmp/tones
       - name: Add Android platform
         run: npx cap add android
       - name: Sync Capacitor
         run: npx cap sync android
+      - name: Add native alarm code
+        run: cp -r native/java/. android/app/src/main/java/
+      - name: Patch Android manifest
+        run: |
+          python3 - <<'PY'
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          s = s.replace('</application>',
+              '    <activity android:name=".AlarmActivity" android:exported="false" '
+              'android:launchMode="singleTask" '
+              'android:theme="@android:style/Theme.Material.NoActionBar" />\n    </application>', 1)
+          s = s.replace('</manifest>',
+              '    <uses-permission android:name="android.permission.VIBRATE" />\n</manifest>', 1)
+          open(p, 'w').write(s)
+          PY
       - name: Generate app icons
         run: npx @capacitor/assets generate --android --iconBackgroundColor "#6d68e8" --iconBackgroundColorDark "#6d68e8" --assetPath resources
-      - name: Add alarm tone
+      - name: Add alarm tones
         run: |
           mkdir -p android/app/src/main/res/raw
-          cp /tmp/alarm_tone.wav android/app/src/main/res/raw/alarm_tone.wav
+          cp /tmp/tones/alarm_tone_*.wav android/app/src/main/res/raw/
           ls -la android/app/src/main/res/raw
-      - name: Configure exact alarm permission
-        run: |
-          MANIFEST=android/app/src/main/AndroidManifest.xml
-          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n</manifest>#' "$MANIFEST"
       - name: Build debug APK
         working-directory: android
         run: ./gradlew assembleDebug
