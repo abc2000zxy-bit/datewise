@@ -1,0 +1,44 @@
+/* ---------- Calendar card ---------- */
+.cal-card{margin:0 0 22px;padding:16px;border:0;border-radius:22px;background:#1c1f2b}
+.cal-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.cal-nav strong{font:500 15px Manrope,sans-serif;color:#f2f3f7}
+.cal-nav button{width:34px;height:34px;border-radius:50%;border:0;background:#2a2e40;color:#d6d9e6;display:grid;place-items:center}
+.month-tabs{display:flex;justify-content:space-between;gap:4px;overflow-x:auto;padding:0 2px 12px;scrollbar-width:none}
+.month-tabs::-webkit-scrollbar{display:none}
+.month-tab{flex-shrink:0;border:0;background:none;color:#8b90a3;font-size:12px;font-weight:500;padding:6px 4px 8px;border-bottom:2px solid transparent}
+.month-tab.on{color:#ffffff;border-bottom-color:#2fd0c0}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal-dow{text-align:center;font-size:11px;color:#6b7085;padding:4px 0}
+.cal-cell{position:relative;height:34px;border:0;border-radius:50%;background:none;color:#b9bdcc;font-size:12px;display:flex;align-items:center;justify-content:center;padding:0}
+.cal-cell.blank{visibility:hidden}
+.cal-cell.today{box-shadow:inset 0 0 0 1px #2fd0c066;color:#ffffff}
+.cal-cell.on{background:#ffffff;color:#14161f;font-weight:500}
+.cal-cell.dot::after{content:"";position:absolute;bottom:3px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:#2fd0c0}
+.cal-cell.on.dot::after{background:#14161f}
+
+/* ---------- Reminder cards ---------- */
+.date-card{background:#1c1f2b;border:0;border-radius:18px}
+.date-card.featured{background:#2fd0c0}
+.date-card.featured .date-tile{background:#14161f !important;border:0 !important;color:#ffffff !important}
+.date-card.featured h3{color:#0b2b28}
+.date-card.featured .date-meta,
+.date-card.featured .date-extra,
+.date-card.featured .date-note{color:#0b2b28}
+.date-card.featured .countdown{background:#14161f;color:#ffffff}
+.date-card.featured .action-row button{background:#0b2b2826;border:0;color:#0b2b28}
+.date-card.featured .task-btn{background:#14161f;color:#ffffff}
+.task-btn{margin-top:8px;display:inline-flex;align-items:center;gap:6px;max-width:100%;background:#6f6af02e;border:0;color:#c4c1ff;border-radius:10px;padding:6px 10px;font-size:11px;font-weight:500;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---------- Category chips ---------- */
+.cat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cat-chip{display:flex;align-items:center;justify-content:center;gap:6px;border:0;background:#1c1f2b;color:#d6d9e6;border-radius:14px;padding:12px 8px;font-size:13px;font-weight:500}
+.cat-chip.on{color:#ffffff}
+
+/* ---------- Date and time tiles in the form ---------- */
+.pick-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modal .pick-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:0;background:#1c1f2b;border-radius:16px;padding:16px 12px;color:#d6d9e6;font-size:13px}
+.modal .pick-tile svg{color:#8b7cff}
+.modal .pick-tile input{width:100%;background:none;border:0;padding:0;color:#f3f4fc;font-size:13px;text-align:center;outline:none;color-scheme:dark}
+
+/* ---------- Create button ---------- */
+.create-btn{border:0;border-radius:14px;padding:15px;background:#6f6af0;color:#ffffff;font-size:15px;font-weight:500;margin-top:4px}
